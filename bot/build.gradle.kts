@@ -12,15 +12,33 @@ val verifyBotIsStandalone =
     tasks.register("verifyBotIsStandalone") {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Fails if the bot depends on anything other than the tournament API and the Kotlin stdlib."
-        val runtimeArtifacts = configurations.runtimeClasspath.flatMap { it.incoming.artifacts.resolvedArtifacts }
-        inputs.files(configurations.runtimeClasspath)
+        // compileClasspath catches compileOnly, runtimeClasspath catches runtimeOnly.
+        val classpaths = listOf(configurations.compileClasspath, configurations.runtimeClasspath)
+        val artifacts = classpaths.map { classpath -> classpath.flatMap { it.incoming.artifacts.resolvedArtifacts } }
+        classpaths.forEach { inputs.files(it) }
+
         doLast {
             val forbidden =
-                runtimeArtifacts
-                    .get()
+                artifacts
+                    .flatMap { it.get() }
                     .map { it.id.componentIdentifier }
-                    .filterIsInstance<ModuleComponentIdentifier>()
-                    .filterNot { it.group == "org.jetbrains.kotlin" || it.group == "org.jetbrains" }
+                    .filterNot { id ->
+                        when (id) {
+                            is ProjectComponentIdentifier -> {
+                                id.projectPath == ":tournament-api"
+                            }
+
+                            is ModuleComponentIdentifier -> {
+                                "${id.group}:${id.module}" in
+                                    setOf("org.jetbrains.kotlin:kotlin-stdlib", "org.jetbrains:annotations")
+                            }
+
+                            // Anything else, e.g. files("libs/some.jar").
+                            else -> {
+                                false
+                            }
+                        }
+                    }.distinct()
             check(forbidden.isEmpty()) {
                 "The bot must stay dependency-free, but it depends on: ${forbidden.joinToString { it.displayName }}"
             }
