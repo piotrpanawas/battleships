@@ -26,5 +26,7 @@ private fun ShipPlacement.positions(): List<Position> =
         }
     }
 
-private fun Position.neighbours(): List<Position> =
-    listOf(Position(x - 1, y), Position(x + 1, y), Position(x, y - 1), Position(x, y + 1))
+private fun Position.neighbours(): List<Position> {
+    val offsets = listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)
+    return offsets.map { (dx, dy) -> Position(x + dx, y + dy) }
+}
