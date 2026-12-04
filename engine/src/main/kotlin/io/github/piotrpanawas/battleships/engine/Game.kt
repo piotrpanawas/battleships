@@ -12,10 +12,10 @@ import kotlin.random.Random
  * [random] makes the draw and [listener] receives the game events.
  *
  * An invalid move (a placement that breaks the rules, a shot at a position that is not available, or an
- * exception from `placeShip` or `chooseShot`) is retried by the same player; the third in a row forfeits
- * the game. A move taking more than 500 ms on [clock] forfeits it at once. It is measured after the bot
- * returns (ADR `20261204_120100_move-time-limit-measured-after-return`), so a bot that never returns
- * hangs the game. `onShotResult` is not a move: it is not timed and its exceptions propagate.
+ * exception or error from `placeShip` or `chooseShot`) is retried by the same player; the third in a row
+ * forfeits the game. A move taking more than 500 ms on [clock] forfeits it at once. It is measured after
+ * the bot returns (ADR `20261204_120100_move-time-limit-measured-after-return`), so a bot that never
+ * returns hangs the game. `onShotResult` is not a move: it is not timed and its exceptions propagate.
  *
  * An instance plays one game only.
  */
