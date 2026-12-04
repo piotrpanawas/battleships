@@ -32,7 +32,10 @@ internal class MoveReferee(
         throw Forfeit(player, "$MAX_CONSECUTIVE_INVALID_MOVES invalid moves in a row")
     }
 
-    /** Any exception of a bot is an invalid move, so all of them are caught. */
+    /**
+     * Anything a bot throws is an invalid move, errors such as [StackOverflowError] or [NotImplementedError]
+     * included. [OutOfMemoryError] propagates, as the memory is shared and the bot may not be at fault.
+     */
     @Suppress("TooGenericExceptionCaught")
     private fun <T> askWithinTimeLimit(
         player: Player,
@@ -42,7 +45,9 @@ internal class MoveReferee(
         val answer =
             try {
                 Result.success(ask())
-            } catch (e: Exception) {
+            } catch (e: OutOfMemoryError) {
+                throw e
+            } catch (e: Throwable) {
                 Result.failure(e)
             }
         val elapsed = Duration.between(start, clock.instant())
