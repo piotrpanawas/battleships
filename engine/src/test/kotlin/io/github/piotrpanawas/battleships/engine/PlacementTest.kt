@@ -69,4 +69,10 @@ class PlacementTest {
     fun `size that is no longer remaining is invalid`() {
         assertThat(isValidPlacement(horizontal(2, 0, 0), emptyList(), listOf(5, 3))).isFalse()
     }
+
+    @Test
+    fun `non-positive size is invalid even if listed as remaining`() {
+        assertThat(isValidPlacement(horizontal(0, 0, 0), emptyList(), listOf(0))).isFalse()
+        assertThat(isValidPlacement(horizontal(-1, 0, 0), emptyList(), listOf(-1))).isFalse()
+    }
 }

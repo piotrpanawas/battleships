@@ -18,7 +18,7 @@ public fun isValidPlacement(
     remainingShipSizes: List<Int>,
 ): Boolean {
     // The start is checked first, so that computing the other positions cannot overflow.
-    if (placement.size !in remainingShipSizes || !placement.position.isOnBoard()) return false
+    if (placement.size <= 0 || placement.size !in remainingShipSizes || !placement.position.isOnBoard()) return false
     val positions = placement.positions()
     val acceptedPositions = acceptedShips.flatMap { it.positions() }
     return positions.last().isOnBoard() &&
