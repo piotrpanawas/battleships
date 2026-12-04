@@ -6,7 +6,6 @@ import jd.mg.ships.tournament.api.Position
 import jd.mg.ships.tournament.api.ShipPlacement
 import jd.mg.ships.tournament.api.ShotResult
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import org.assertj.core.api.Assertions.assertThatIllegalStateException
 import org.junit.jupiter.api.Test
 import java.time.Clock
@@ -42,7 +41,8 @@ class GameTest {
         seed: Int = PLAYER_1_STARTS,
         player1: Bot = winner,
         player2: Bot = loser,
-    ) = Game(player1, player2, Random(seed), Clock.systemUTC(), events::add)
+        clock: Clock = ManualClock(),
+    ) = Game(player1, player2, Random(seed), clock, events::add)
 
     private fun shotsFired() = events.filterIsInstance<GameEvent.ShotFired>()
 
@@ -146,50 +146,139 @@ class GameTest {
         assertThat(result).isEqualTo(GameResult(Player.PLAYER_2, hits, hits, transposedFleet, validFleet))
     }
 
-    @Test
-    fun `invalid placement throws, naming the player and the placement`() {
-        val overlapping = ScriptedBot(listOf(horizontal(5, 0, 0), horizontal(4, 0, 0)), emptyList())
+    private val offBoard = Position(10, 0)
 
-        assertThatIllegalArgumentException()
-            .isThrownBy { game(player2 = overlapping).play() }
-            .withMessageContaining("PLAYER_2")
-            .withMessageContaining(horizontal(4, 0, 0).toString())
+    private fun rejectionsOf(player: Player) =
+        events
+            .filterIsInstance<GameEvent.MoveRejected>()
+            .filter { it.player == player }
+
+    private fun forfeit() = events.filterIsInstance<GameEvent.Forfeited>().single()
+
+    @Test
+    fun `an invalid placement is retried by the same player with the same lists`() {
+        val bot = ScriptedBot(listOf(validFleet[0], validFleet[0]) + validFleet.drop(1), targetsIn(transposedFleet))
+
+        val result = game(player1 = bot).play()
+
+        assertThat(bot.placementRequests[2]).isEqualTo(bot.placementRequests[1])
+        assertThat(result.player1Fleet).isEqualTo(validFleet)
+        assertThat(rejectionsOf(Player.PLAYER_1).single().reason).contains("invalid placement")
     }
 
     @Test
-    fun `repeated shot throws, naming the player and the position`() {
-        val repeating = ScriptedBot(validFleet, listOf(Position(0, 0), Position(0, 0)))
+    fun `three invalid placements in a row forfeit with only the accepted ships`() {
+        val overlapping = ScriptedBot(List(4) { validFleet[0] }, emptyList())
 
-        assertThatIllegalArgumentException()
-            .isThrownBy { game(player1 = repeating).play() }
-            .withMessageContaining("PLAYER_1")
-            .withMessageContaining(Position(0, 0).toString())
+        val result = game(player1 = overlapping).play()
+
+        assertThat(result).isEqualTo(GameResult(Player.PLAYER_2, 0, 0, validFleet.take(1), emptyList()))
+        assertThat(forfeit().player).isEqualTo(Player.PLAYER_1)
+        assertThat(events.last()).isEqualTo(GameEvent.GameOver(result))
     }
 
     @Test
-    fun `shot off the board throws, naming the player and the position`() {
-        val offBoard = ScriptedBot(transposedFleet, listOf(Position(10, 0)))
+    fun `repeated and off-board shots are retried without passing the turn`() {
+        val targets = targetsIn(transposedFleet)
+        val bot = ScriptedBot(validFleet, listOf(targets[0], targets[0], offBoard) + targets.drop(1))
 
-        assertThatIllegalArgumentException()
-            .isThrownBy { game(player2 = offBoard).play() }
-            .withMessageContaining("PLAYER_2")
-            .withMessageContaining(Position(10, 0).toString())
+        game(player1 = bot).play()
+
+        assertThat(rejectionsOf(Player.PLAYER_1)).hasSize(2)
+        assertThat(shotsFired().zipWithNext()).allMatch { (shot, next) -> shot.player != next.player }
     }
 
     @Test
-    fun `changing the offered positions does not make a repeated shot valid`() {
+    fun `three invalid shots in a row forfeit, counting only valid shots`() {
+        val repeating = ScriptedBot(validFleet, List(4) { Position(0, 0) })
+
+        val result = game(player1 = repeating).play()
+
+        assertThat(result).isEqualTo(GameResult(Player.PLAYER_2, 1, 1, validFleet, transposedFleet))
+    }
+
+    @Test
+    fun `a valid move resets the count of invalid moves`() {
+        val targets = targetsIn(transposedFleet)
+        val bot =
+            ScriptedBot(validFleet, listOf(offBoard, offBoard, targets[0], offBoard, offBoard) + targets.drop(1))
+
+        val result = game(player1 = bot).play()
+
+        assertThat(result.winner).isEqualTo(Player.PLAYER_1)
+        assertThat(events).noneMatch { it is GameEvent.Forfeited }
+    }
+
+    @Test
+    fun `an exception from placeShip is an invalid move`() {
+        // A scripted bot that runs out of ships or shots throws on every further call.
+        val result = game(player1 = ScriptedBot(emptyList(), emptyList())).play()
+
+        assertThat(result.winner).isEqualTo(Player.PLAYER_2)
+        assertThat(rejectionsOf(Player.PLAYER_1)).hasSize(3)
+        assertThat(rejectionsOf(Player.PLAYER_1).first().reason).contains("NoSuchElementException")
+    }
+
+    @Test
+    fun `an exception from chooseShot is an invalid move`() {
+        val result = game(player1 = ScriptedBot(validFleet, emptyList())).play()
+
+        assertThat(result.winner).isEqualTo(Player.PLAYER_2)
+        assertThat(rejectionsOf(Player.PLAYER_1)).hasSize(3)
+    }
+
+    @Test
+    fun `a move taking exactly the time limit is accepted`() {
+        val clock = ManualClock()
+        val slow = DelayedBot(winner, clock, placementMillis = 500, shotMillis = 500)
+
+        val result = game(player1 = slow, clock = clock).play()
+
+        assertThat(result.winner).isEqualTo(Player.PLAYER_1)
+    }
+
+    @Test
+    fun `a placement over the time limit forfeits at once and is not accepted`() {
+        val clock = ManualClock()
+        val slow = DelayedBot(winner, clock, placementMillis = 501)
+
+        val result = game(player1 = slow, clock = clock).play()
+
+        assertThat(result).isEqualTo(GameResult(Player.PLAYER_2, 0, 0, emptyList(), emptyList()))
+        assertThat(forfeit().reason).contains("501 ms")
+    }
+
+    @Test
+    fun `a shot over the time limit forfeits at once and is not counted`() {
+        val clock = ManualClock()
+        val slow = DelayedBot(loser, clock, shotMillis = 501)
+
+        val result = game(player2 = slow, clock = clock).play()
+
+        assertThat(result.winner).isEqualTo(Player.PLAYER_1)
+        assertThat(result.player2ShotCount).isZero()
+        assertThat(rejectionsOf(Player.PLAYER_2)).isEmpty()
+    }
+
+    @Test
+    fun `changing the lists a bot gets changes nothing`() {
         val tampering =
-            object : Bot by ScriptedBot(validFleet, emptyList()) {
-                override fun chooseShot(availablePositions: List<Position>): Position {
-                    val offered = availablePositions as MutableList<Position>
-                    if (Position(0, 0) !in offered) offered.add(Position(0, 0))
-                    return Position(0, 0)
+            object : Bot by winner {
+                override fun placeShip(
+                    ownFleet: List<ShipPlacement>,
+                    remainingShipSizes: List<Int>,
+                ): ShipPlacement {
+                    val placement = winner.placeShip(ownFleet.toList(), remainingShipSizes.toList())
+                    (ownFleet as MutableList<ShipPlacement>).clear()
+                    (remainingShipSizes as MutableList<Int>).clear()
+                    return placement
                 }
             }
 
-        assertThatIllegalArgumentException()
-            .isThrownBy { game(player1 = tampering).play() }
-            .withMessageContaining("PLAYER_1")
+        val result = game(player1 = tampering).play()
+
+        assertThat(result.player1Fleet).isEqualTo(validFleet)
+        assertThat(events).noneMatch { it is GameEvent.MoveRejected }
     }
 
     @Test

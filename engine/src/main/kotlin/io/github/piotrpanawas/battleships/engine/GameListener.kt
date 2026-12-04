@@ -17,6 +17,18 @@ public sealed interface GameEvent {
         val shot: Shot,
     ) : GameEvent
 
+    /** A move of [player] was not accepted, because of [reason]. */
+    public data class MoveRejected(
+        val player: Player,
+        val reason: String,
+    ) : GameEvent
+
+    /** [player] lost by breaking a limit, described by [reason]. [GameOver] follows. */
+    public data class Forfeited(
+        val player: Player,
+        val reason: String,
+    ) : GameEvent
+
     /** The game ended with [result]. This is the last event of a game. */
     public data class GameOver(
         val result: GameResult,

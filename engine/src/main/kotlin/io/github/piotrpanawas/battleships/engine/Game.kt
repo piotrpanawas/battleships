@@ -9,43 +9,63 @@ import kotlin.random.Random
 /**
  * A single game between the bots of player 1 and player 2.
  *
- * [random] makes the draw and [listener] receives the game events. [clock] is reserved for the move
- * time limit, which is not enforced yet.
+ * [random] makes the draw and [listener] receives the game events.
+ *
+ * An invalid move (a placement that breaks the rules, a shot at a position that is not available, or an
+ * exception from `placeShip` or `chooseShot`) is retried by the same player; the third in a row forfeits
+ * the game. A move taking more than 500 ms on [clock] forfeits it at once. It is measured after the bot
+ * returns (ADR `20261204_120100_move-time-limit-measured-after-return`), so a bot that never returns
+ * hangs the game. `onShotResult` is not a move: it is not timed and its exceptions propagate.
+ *
  * An instance plays one game only.
  */
 public class Game(
     private val player1: Bot,
     private val player2: Bot,
     private val random: Random,
-    private val clock: Clock,
+    clock: Clock,
     private val listener: GameListener,
 ) {
     private var played = false
+    private val referee = MoveReferee(clock, listener)
     private val boards = Player.entries.associateWith { Board() }
     private val shotCounts = Player.entries.associateWith { 0 }.toMutableMap()
 
     /**
      * Plays the game to the end and returns its result.
      *
-     * Throws [IllegalArgumentException] on the first invalid move and [IllegalStateException] if the
-     * game was already played. Exceptions thrown by a bot propagate unchanged.
+     * A forfeit is a normal result: the shot counts cover valid shots only and the fleets only the
+     * accepted ships, so they can be incomplete or empty.
+     *
+     * Throws [IllegalStateException] if the game was already played.
      */
     public fun play(): GameResult {
         check(!played) { "A game can be played only once" }
         played = true
 
-        Player.entries.forEach(::placeFleet)
-        val winner = takeTurnsStartingWith(drawFirstShooter())
-        return finish(winner)
+        return finish(playForWinner())
     }
+
+    private fun playForWinner(): Player =
+        try {
+            Player.entries.forEach(::placeFleet)
+            takeTurnsStartingWith(drawFirstShooter())
+        } catch (forfeit: Forfeit) {
+            listener.onEvent(GameEvent.Forfeited(forfeit.loser, forfeit.reason))
+            forfeit.loser.opponent()
+        }
 
     private fun placeFleet(player: Player) {
         val board = boardOf(player)
         while (!board.hasValidFleet) {
-            val placement = botOf(player).placeShip(board.fleet, board.remainingShipSizes)
-            require(isValidPlacement(placement, board.fleet, board.remainingShipSizes)) {
-                "$player made an invalid placement: $placement"
-            }
+            val placement =
+                referee.requestMove(
+                    player,
+                    ask = {
+                        botOf(player).placeShip(board.fleet.toMutableList(), board.remainingShipSizes.toMutableList())
+                    },
+                    rejectionOf = { rejectionOfPlacement(it, board) },
+                )
             board.place(placement)
             listener.onEvent(GameEvent.ShipPlaced(player, placement))
         }
@@ -66,12 +86,16 @@ public class Game(
     private fun takeTurn(shooter: Player) {
         val bot = botOf(shooter)
         val target = boardOf(shooter.opponent())
-        // The bot may mutate the list it gets, so the shot is validated against a fresh one.
-        val position: Position = bot.chooseShot(target.availablePositions)
-        require(position in target.availablePositions) { "$shooter made an invalid shot: $position" }
+        val position =
+            referee.requestMove(
+                shooter,
+                // The bot may mutate the list it gets, so the shot is validated against a fresh one.
+                ask = { bot.chooseShot(target.availablePositions.toMutableList()) },
+                rejectionOf = { chosen -> "invalid shot: $chosen".takeUnless { chosen in target.availablePositions } },
+            )
 
         val shot = target.shoot(position)
-        shotCounts[shooter] = shotCountOf(shooter) + 1
+        shotCounts[shooter] = shotCounts.getValue(shooter) + 1
         listener.onEvent(GameEvent.ShotFired(shooter, shot))
         bot.onShotResult(shot)
     }
@@ -80,10 +104,10 @@ public class Game(
         val result =
             GameResult(
                 winner = winner,
-                player1ShotCount = shotCountOf(Player.PLAYER_1),
-                player2ShotCount = shotCountOf(Player.PLAYER_2),
-                player1Fleet = fleetOf(Player.PLAYER_1),
-                player2Fleet = fleetOf(Player.PLAYER_2),
+                player1ShotCount = shotCounts.getValue(Player.PLAYER_1),
+                player2ShotCount = shotCounts.getValue(Player.PLAYER_2),
+                player1Fleet = boardOf(Player.PLAYER_1).fleet,
+                player2Fleet = boardOf(Player.PLAYER_2).fleet,
             )
         listener.onEvent(GameEvent.GameOver(result))
         return result
@@ -98,8 +122,12 @@ public class Game(
         }
 
     private fun boardOf(player: Player): Board = boards.getValue(player)
-
-    private fun fleetOf(player: Player): List<ShipPlacement> = boardOf(player).fleet
-
-    private fun shotCountOf(player: Player): Int = shotCounts.getValue(player)
 }
+
+/** Why [placement] cannot join the fleet on [board], or null if it can. */
+private fun rejectionOfPlacement(
+    placement: ShipPlacement,
+    board: Board,
+): String? =
+    "invalid placement: $placement"
+        .takeUnless { isValidPlacement(placement, board.fleet, board.remainingShipSizes) }
