@@ -7,6 +7,7 @@ import jd.mg.ships.tournament.api.ShotResult
 
 private val FLEET_SHIP_SIZES = listOf(5, 4, 4, 3, 3, 3, 2, 2, 2, 2)
 
+/** All 100 positions of the board, row by row: (0,0), (1,0) … (9,0), (0,1) … (9,9). */
 private val ALL_POSITIONS = List(BOARD_SIZE * BOARD_SIZE) { Position(it % BOARD_SIZE, it / BOARD_SIZE) }
 
 /**

@@ -16,14 +16,10 @@ public fun isValidPlacement(
     placement: ShipPlacement,
     acceptedShips: List<ShipPlacement>,
     remainingShipSizes: List<Int>,
-): Boolean {
-    // The start is checked first, so that computing the other positions cannot overflow.
-    if (placement.size <= 0 || placement.size !in remainingShipSizes || !placement.position.isOnBoard()) return false
-    val positions = placement.positions()
-    val acceptedPositions = acceptedShips.flatMap { it.positions() }
-    return positions.last().isOnBoard() &&
-        positions.none { position -> acceptedPositions.any { position.overlapsOrSharesEdgeWith(it) } }
-}
+): Boolean =
+    placement.hasOneOfSizes(remainingShipSizes) &&
+        placement.liesOnBoard() &&
+        !placement.overlapsOrSharesEdgeWithAny(acceptedShips)
 
 internal fun Position.isOnBoard(): Boolean = x in 0 until BOARD_SIZE && y in 0 until BOARD_SIZE
 
@@ -35,5 +31,15 @@ internal fun ShipPlacement.positions(): List<Position> =
         }
     }
 
-// Manhattan distance: 0 is the same position, 1 a shared edge, a corner is already 2.
+private fun ShipPlacement.hasOneOfSizes(sizes: List<Int>): Boolean = size > 0 && size in sizes
+
+/** Checks the first position before computing the last one, so that huge coordinates cannot overflow. */
+private fun ShipPlacement.liesOnBoard(): Boolean = position.isOnBoard() && positions().last().isOnBoard()
+
+private fun ShipPlacement.overlapsOrSharesEdgeWithAny(ships: List<ShipPlacement>): Boolean {
+    val takenPositions = ships.flatMap { it.positions() }
+    return positions().any { own -> takenPositions.any { taken -> own.overlapsOrSharesEdgeWith(taken) } }
+}
+
+/** Manhattan distance: 0 is the same position, 1 a shared edge, a corner is already 2. */
 private fun Position.overlapsOrSharesEdgeWith(other: Position): Boolean = abs(x - other.x) + abs(y - other.y) <= 1
