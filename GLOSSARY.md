@@ -83,9 +83,9 @@ _Avoid_: destroyed ship, dead ship
 ### Limits
 
 **Invalid move**:
-A ship placement or shot that breaks the rules. The same player tries again, and three consecutive invalid moves lose the game.
+A ship placement or shot that breaks the rules. The same player tries again, and too many consecutive invalid moves lose the game.
 _Avoid_: illegal move, error
 
 **Move time limit**:
-The 500 ms a bot has for each move. Exceeding it loses the game.
+The maximum time a bot has to make a single move. Exceeding it loses the game.
 _Avoid_: timeout
