@@ -6,6 +6,7 @@ import jd.mg.ships.tournament.api.Shot
 import jd.mg.ships.tournament.api.ShotResult
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.lang.System.Logger.Level
 import kotlin.random.Random
 
 private const val GAMES = 200
@@ -14,6 +15,7 @@ private val FLEET_SIZES = listOf(5, 4, 4, 3, 3, 3, 2, 2, 2, 2)
 
 /** Compares the competition bot with the baseline, shooting at the same fleets. */
 class ShotBenchmarkTest {
+    private val logger = System.getLogger(ShotBenchmarkTest::class.java.name)
     private var slowestShotNanos = 0L
     private var slowestPlacementNanos = 0L
 
@@ -22,13 +24,15 @@ class ShotBenchmarkTest {
         val density = (0 until GAMES).map { shotsToSink(enemyFleet(it), competitionBot(it)) }
         val baseline = (0 until GAMES).map { shotsToSink(enemyFleet(it), HuntTargetShooter(Random(it))) }
 
-        println("density:     mean=${density.average()} median=${median(density)} max=${density.maxOrNull()}")
-        println("hunt/target: mean=${baseline.average()} median=${median(baseline)} max=${baseline.maxOrNull()}")
-        println("slowest chooseShot=${slowestShotNanos / 1e6} ms, placeShip=${slowestPlacementNanos / 1e6} ms")
+        report("density:     mean=${density.average()} median=${median(density)} max=${density.maxOrNull()}")
+        report("hunt/target: mean=${baseline.average()} median=${median(baseline)} max=${baseline.maxOrNull()}")
+        report("slowest chooseShot=${slowestShotNanos / 1e6} ms, placeShip=${slowestPlacementNanos / 1e6} ms")
         assertThat(density.average()).isLessThan(baseline.average())
         assertThat(slowestShotNanos).isLessThan(MOVE_BUDGET_NANOS)
         assertThat(slowestPlacementNanos).isLessThan(MOVE_BUDGET_NANOS)
     }
+
+    private fun report(message: String) = logger.log(Level.INFO, message)
 
     private fun competitionBot(seed: Int): Shooter {
         val bot = PanawasBot(Random(seed))
