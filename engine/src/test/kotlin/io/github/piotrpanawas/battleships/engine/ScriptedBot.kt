@@ -16,10 +16,16 @@ class ScriptedBot(
     val offeredPositions = mutableListOf<List<Position>>()
     val results = mutableListOf<Shot>()
 
+    /** The `ownFleet` and `remainingShipSizes` of every [placeShip] call. */
+    val placementRequests = mutableListOf<Pair<List<ShipPlacement>, List<Int>>>()
+
     override fun placeShip(
         ownFleet: List<ShipPlacement>,
         remainingShipSizes: List<Int>,
-    ): ShipPlacement = placements.removeFirst()
+    ): ShipPlacement {
+        placementRequests.add(ownFleet to remainingShipSizes)
+        return placements.removeFirst()
+    }
 
     override fun chooseShot(availablePositions: List<Position>): Position {
         offeredPositions.add(availablePositions)

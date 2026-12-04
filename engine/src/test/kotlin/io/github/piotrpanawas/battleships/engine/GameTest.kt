@@ -1,5 +1,6 @@
 package io.github.piotrpanawas.battleships.engine
 
+import jd.mg.ships.tournament.api.Bot
 import jd.mg.ships.tournament.api.Direction
 import jd.mg.ships.tournament.api.Position
 import jd.mg.ships.tournament.api.ShipPlacement
@@ -39,8 +40,8 @@ class GameTest {
 
     private fun game(
         seed: Int = PLAYER_1_STARTS,
-        player1: ScriptedBot = winner,
-        player2: ScriptedBot = loser,
+        player1: Bot = winner,
+        player2: Bot = loser,
     ) = Game(player1, player2, Random(seed), Clock.systemUTC(), events::add)
 
     private fun shotsFired() = events.filterIsInstance<GameEvent.ShotFired>()
@@ -57,6 +58,20 @@ class GameTest {
         )
         assertThat(events.drop(20).dropLast(1)).isNotEmpty().allMatch { it is GameEvent.ShotFired }
         assertThat(events.last()).isEqualTo(GameEvent.GameOver(result))
+    }
+
+    @Test
+    fun `each placement call gets the accepted ships and the remaining sizes, in any size order`() {
+        val smallestFirst = validFleet.reversed()
+        val bot = ScriptedBot(smallestFirst, targetsIn(transposedFleet))
+
+        game(player1 = bot).play()
+
+        assertThat(bot.placementRequests).containsExactlyElementsOf(
+            smallestFirst.indices.map { placed ->
+                smallestFirst.take(placed) to validFleet.map { it.size }.dropLast(placed)
+            },
+        )
     }
 
     @Test
@@ -159,6 +174,22 @@ class GameTest {
             .isThrownBy { game(player2 = offBoard).play() }
             .withMessageContaining("PLAYER_2")
             .withMessageContaining(Position(10, 0).toString())
+    }
+
+    @Test
+    fun `changing the offered positions does not make a repeated shot valid`() {
+        val tampering =
+            object : Bot by ScriptedBot(validFleet, emptyList()) {
+                override fun chooseShot(availablePositions: List<Position>): Position {
+                    val offered = availablePositions as MutableList<Position>
+                    if (Position(0, 0) !in offered) offered.add(Position(0, 0))
+                    return Position(0, 0)
+                }
+            }
+
+        assertThatIllegalArgumentException()
+            .isThrownBy { game(player1 = tampering).play() }
+            .withMessageContaining("PLAYER_1")
     }
 
     @Test

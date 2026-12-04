@@ -9,7 +9,8 @@ import kotlin.random.Random
 /**
  * A single game between the bots of player 1 and player 2.
  *
- * [random] makes the draw, [clock] times the moves and [listener] receives the game events.
+ * [random] makes the draw and [listener] receives the game events. [clock] is reserved for the move
+ * time limit, which is not enforced yet.
  * An instance plays one game only.
  */
 public class Game(
@@ -27,7 +28,7 @@ public class Game(
      * Plays the game to the end and returns its result.
      *
      * Throws [IllegalArgumentException] on the first invalid move and [IllegalStateException] if the
-     * game was already played.
+     * game was already played. Exceptions thrown by a bot propagate unchanged.
      */
     public fun play(): GameResult {
         check(!played) { "A game can be played only once" }
@@ -65,9 +66,9 @@ public class Game(
     private fun takeTurn(shooter: Player) {
         val bot = botOf(shooter)
         val target = boardOf(shooter.opponent())
-        val available = target.availablePositions
-        val position: Position = bot.chooseShot(available)
-        require(position in available) { "$shooter made an invalid shot: $position" }
+        // The bot may mutate the list it gets, so the shot is validated against a fresh one.
+        val position: Position = bot.chooseShot(target.availablePositions)
+        require(position in target.availablePositions) { "$shooter made an invalid shot: $position" }
 
         val shot = target.shoot(position)
         shotCounts[shooter] = shotCountOf(shooter) + 1
