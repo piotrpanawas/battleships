@@ -6,6 +6,33 @@ A Battleships game engine and a competitive bot written in Kotlin.
 
 - JDK 25 (the Gradle toolchain downloads it automatically if it is missing)
 
+## Run
+
+```bash
+./gradlew :app:run                      # random seed
+./gradlew :app:run --args='--seed 42'   # fixed seed
+```
+
+One run plays one game: bot against bot.
+
+- The game log `ships-game-yyyyMMdd-HHmmss.log` goes to the repository root. It shows the game from the side of player 1.
+- The seed goes to stderr.
+- The log path and the result go to stdout.
+
+## Copy the bot
+
+Class name: `io.github.piotrpanawas.battleships.bot.PanawasBot`
+
+It has a public constructor with no arguments.
+
+Copy these files from `bot/src/main/kotlin/io/github/piotrpanawas/battleships/bot/`:
+
+- `PanawasBot.kt`
+- `FleetPlanner.kt`
+- `BoardGeometry.kt`
+
+Keep the three files in one module, because they share `internal` declarations. They need only the tournament contract (`Bot.kt`) and the Kotlin stdlib. The build fails if the `bot` module gets another dependency.
+
 ## Build and test
 
 ```bash
