@@ -30,6 +30,9 @@ class GameLogWriterTest {
         return log.toString()
     }
 
+    /** The game log made of [entries], all written at the fixed time. */
+    private fun logLines(vararg entries: String) = entries.joinToString("") { "$TIME $it\n" }
+
     private fun gameOver(
         winner: Player,
         enemyFleet: List<ShipPlacement> = emptyList(),
@@ -44,8 +47,10 @@ class GameLogWriterTest {
             )
 
         assertThat(written).isEqualTo(
-            "$TIME place-ship: size=5 pos=(9,3) dir=horizontal\n" +
-                "$TIME place-ship: size=4 pos=(0,6) dir=vertical\n",
+            logLines(
+                "place-ship: size=5 pos=(9,3) dir=horizontal",
+                "place-ship: size=4 pos=(0,6) dir=vertical",
+            ),
         )
     }
 
@@ -64,11 +69,15 @@ class GameLogWriterTest {
                 GameEvent.ShotFired(Player.PLAYER_2, Shot(Position(7, 9), ShotResult.SUNK, horizontal)),
             )
 
-        assertThat(written).isEqualTo(
-            "$TIME shot: pos=(0,2) result=miss\n" +
-                "$TIME enemy-shot: pos=(5,5) result=hit\n" +
-                "$TIME shot: pos=(3,5) result=sunk ship-size=4\n" +
-                "$TIME enemy-shot: pos=(7,9) result=sunk ship-size=5\n",
+        assertThat(
+            written,
+        ).isEqualTo(
+            logLines(
+                "shot: pos=(0,2) result=miss",
+                "enemy-shot: pos=(5,5) result=hit",
+                "shot: pos=(3,5) result=sunk ship-size=4",
+                "enemy-shot: pos=(7,9) result=sunk ship-size=5",
+            ),
         )
     }
 
@@ -76,17 +85,21 @@ class GameLogWriterTest {
     fun `a win is followed by player 2's fleet in placement order`() {
         val written = write(gameOver(Player.PLAYER_1, enemyFleet = listOf(vertical, horizontal)))
 
-        assertThat(written).isEqualTo(
-            "$TIME game-over: result=win total-shots=48 enemy-total-shots=47\n" +
-                "$TIME enemy-ship: size=4 pos=(0,6) dir=vertical\n" +
-                "$TIME enemy-ship: size=5 pos=(9,3) dir=horizontal\n",
+        assertThat(
+            written,
+        ).isEqualTo(
+            logLines(
+                "game-over: result=win total-shots=48 enemy-total-shots=47",
+                "enemy-ship: size=4 pos=(0,6) dir=vertical",
+                "enemy-ship: size=5 pos=(9,3) dir=horizontal",
+            ),
         )
     }
 
     @Test
     fun `a game won by player 2 is a loss`() {
         assertThat(write(gameOver(Player.PLAYER_2)))
-            .isEqualTo("$TIME game-over: result=loss total-shots=48 enemy-total-shots=47\n")
+            .isEqualTo(logLines("game-over: result=loss total-shots=48 enemy-total-shots=47"))
     }
 
     @Test
