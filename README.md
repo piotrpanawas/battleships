@@ -45,7 +45,7 @@ Keep these files in one module, because they share `internal` declarations. They
 ## Move limits
 
 - A move is a call of `placeShip` or `chooseShot`.
-- A move is invalid if it breaks the rules or if the bot throws an exception. The same player tries again.
+- A move is invalid if it breaks the rules or if the bot throws an exception or an error. The same player tries again.
 - Three invalid moves in a row lose the game.
 - A move that takes more than 500 ms loses the game. The engine measures the time after the bot returns, so a bot that never returns stops the program ([ADR](docs/adr/20261204_120100_move-time-limit-measured-after-return.md)).
 
