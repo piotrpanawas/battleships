@@ -12,10 +12,10 @@ import java.time.Clock
 import kotlin.random.Random
 
 /** `Random(seed).nextBoolean()` is true for this seed. */
-private const val PLAYER_1_STARTS = 1
+private const val PLAYER_1_STARTS = 3
 
 /** `Random(seed).nextBoolean()` is false for this seed. */
-private const val PLAYER_2_STARTS = 3
+private const val PLAYER_2_STARTS = 1
 
 class GameTest {
     /** Differs from [validFleet], so that shooting at the wrong board changes the results. */
