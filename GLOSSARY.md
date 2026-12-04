@@ -1,73 +1,121 @@
 # Battleships
 
-A local Battleships game between two bots, and the bot we submit to the organisers' tournament.
+A two-player Battleships game played by bots against the tournament contract (`Bot.kt`). Names in `code` refer to types and members of that contract.
 
-## Players and game
+## Language
 
-**Game**:
-One match between two bots, from the first ship placement to game over. One program run plays exactly one Game.
-_Avoid_: Match, round
+### Participants
+
+**Player**:
+One of the two sides of a game, each with its own board and fleet.
+_Avoid_: opponent (except relative to a given player), user
 
 **Player 1 / Player 2**:
-The two seats in a Game. The Game Log is always written from Player 1's perspective; Player 2 is "the enemy".
-_Avoid_: Home/away, us/them
+The two players of a game, told apart by seat. The game log is written from player 1's perspective; player 2 is "the enemy" there.
+_Avoid_: home/away, us/them
 
-**Bot**:
-An implementation of the tournament `Bot` contract that decides placements and shots for one Player. A fresh instance plays each Game.
-_Avoid_: AI, agent, strategy (when meaning the whole bot)
+**Bot** (`Bot`):
+A program that makes every move for a player. A new bot instance plays each game.
+_Avoid_: AI, agent, engine
 
-**Competition Bot**:
-The single Bot class we hand over to the tournament; it is copied into the organisers' engine as source.
+**Competition bot**:
+The one bot we hand over to the tournament; it is copied into the organisers' engine as source code.
+_Avoid_: main bot, our bot
 
-**Seed**:
-The number from which all randomness of one Game is derived (who shoots first and both Bots' choices), so that a Game can be replayed.
+### Board and fleet
 
-## Fleet and placement
+**Board**:
+A player's 10 × 10 grid of positions.
+_Avoid_: grid, map, field
+
+**Position** (`Position`):
+A cell on the board, given as `(x, y)` = (column, row), with `(0, 0)` at the top-left and `(9, 9)` at the bottom-right.
+_Avoid_: cell, coordinate, square
+
+**Ship**:
+A straight line of consecutive positions. Its size is the number of positions it occupies.
+_Avoid_: vessel, boat
 
 **Fleet**:
-The ten ships of one Player: one of size 5, two of size 4, three of size 3, four of size 2.
+All ships of one player: one of size 5, two of size 4, three of size 3 and four of size 2.
+_Avoid_: ships set, navy
 
-**Ship Placement**:
-A ship's size, first cell (Position) and Direction. HORIZONTAL extends right (x+), VERTICAL extends down (y+).
-_Avoid_: Ship position (Position is only the first cell)
+**Direction** (`Direction`):
+The way a ship extends from its position: `HORIZONTAL` towards increasing x, `VERTICAL` towards increasing y.
+_Avoid_: orientation, axis
 
-**Placement Phase**:
-The part of a Game in which each Player in turn places its whole Fleet one ship at a time, Player 1 first.
+**Ship placement** (`ShipPlacement`):
+A ship's size, position and direction, where the position is the ship's first cell.
+_Avoid_: deployment, layout
 
-**Adjacent**:
-Sharing an edge. Ships may not be Adjacent or overlap; touching only at corners is allowed.
+### Validity
 
-## Shooting
+**Valid placement**:
+A ship placement of a still unplaced size that lies fully on the board and neither overlaps nor shares an edge with an already accepted ship. Touching at corners is allowed.
+_Avoid_: legal placement
 
-**Shot**:
-One Player's attempt at one not-yet-shot cell of the enemy board, resolved as MISS, HIT or SUNK.
-_Avoid_: Move (Move also covers placements), attack, guess
+**Valid fleet**:
+A fleet that contains exactly the required ships, each in a valid placement.
+_Avoid_: complete fleet
 
-**Turn**:
-One valid Shot by one Player; Turns always alternate, a hit gives no extra Turn.
+### Play
 
-**First Shooter**:
-The Player who takes the first Turn, chosen at random after the Placement Phase.
-
-**Sunk Ship**:
-A ship all of whose cells have been hit; its exact Ship Placement is revealed to the shooter.
-
-## Rule enforcement
+**Game**:
+A single contest between two players, from placing fleets to a win or loss.
+_Avoid_: match, round, battle
 
 **Move**:
-A single Bot answer: a Ship Placement or a Shot.
+One answer requested from a bot: a ship placement (`placeShip`) or a shot (`chooseShot`).
+_Avoid_: action, step
 
-**Invalid Move**:
-A Move the rules reject (illegal placement, already-shot or off-board cell, or the Bot throwing). The same Player retries.
+**Turn**:
+A player's opportunity to make one valid shot. Turns always alternate, whatever the shot result.
+_Avoid_: round
+
+**Placement phase**:
+The part of a game before the first shot, in which each player places its whole fleet one ship at a time, player 1 first.
+_Avoid_: setup
+
+**Draw**:
+The random choice of the player who shoots first, made after the placement phase.
+_Avoid_: coin toss, first shooter
+
+**Seed**:
+The number from which all randomness of one game is derived (the draw and both bots' choices), so the game can be replayed.
+_Avoid_: random state
+
+**Shot** (`Shot`):
+Firing at a position on the opponent's board that the player has not fired at before.
+_Avoid_: attack, guess, move
+
+**Shot result** (`ShotResult`):
+`MISS` (no ship there), `HIT` (a ship was hit and is still afloat) or `SUNK` (the hit sank the ship and reveals its exact placement).
+_Avoid_: outcome
+
+**Sunk ship**:
+A ship whose every position has been hit.
+_Avoid_: destroyed ship, dead ship
+
+### Limits
+
+**Invalid move**:
+A ship placement or shot that breaks the rules, or a bot failing to answer at all. The same player tries again, and too many consecutive invalid moves lose the game.
+_Avoid_: illegal move, error
 
 **Forfeit**:
-Losing a Game by breaking the rules: three consecutive Invalid Moves or a Move that took longer than 500 ms.
+Losing a game by breaking the limits rather than by having the whole fleet sunk.
+_Avoid_: disqualification, walkover
 
-## Output
+**Move time limit**:
+The maximum time a bot has to make a single move. Exceeding it loses the game.
+_Avoid_: timeout
 
-**Game Log**:
-The `ships-game-yyyyMMdd-HHmmss.log` file of one Game, written from Player 1's perspective in the format of the organisers' sample log.
-_Avoid_: Log (alone; ambiguous with diagnostics)
+### Output
+
+**Game log** (`ships-game-yyyyMMdd-HHmmss.log`):
+The record of one game from player 1's perspective, in the format of the organisers' sample log.
+_Avoid_: log (alone), transcript
 
 **Diagnostics**:
-Messages for the developer on stderr (Seed, rejected Moves with reasons, Forfeit cause); never part of the Game Log.
+Messages for the developer on stderr, such as the seed, rejected moves and the reason for a forfeit. Never part of the game log.
+_Avoid_: debug log
