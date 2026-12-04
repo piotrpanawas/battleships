@@ -55,9 +55,9 @@ class BoardTest {
     @Test
     fun `fifth ship of size 2 is rejected`() {
         val board = Board()
-        listOf(0, 3, 6, 8).forEach { board.place(horizontal(2, it, 0)) }
+        listOf(0, 2, 4, 6).forEach { board.place(horizontal(2, 0, it)) }
 
-        assertThatIllegalArgumentException().isThrownBy { board.place(horizontal(2, 0, 2)) }
+        assertThatIllegalArgumentException().isThrownBy { board.place(horizontal(2, 0, 8)) }
     }
 
     @Test
