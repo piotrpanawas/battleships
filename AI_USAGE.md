@@ -35,7 +35,9 @@ I design and review. The agent implements. The prompts below are the original Po
 
 The bot is copied into the tournament engine as source code. The build has a check, `verifyBotIsStandalone`, in [bot/build.gradle.kts](bot/build.gradle.kts).
 
-**Prompt**
+While we discussed the modules, the agent found that the check let project dependencies and `compileOnly` dependencies pass.
+
+**Prompt** (my reply)
 
 > No, brzmi spoko. I tak, jeżeli treść zadania wspomina o samej std.lib, to też dodajmy taki check, nie? Czyli tak jak mówisz, zawęźmy to.
 
@@ -43,7 +45,6 @@ The bot is copied into the tournament engine as source code. The build has a che
 
 **What the agent did**
 
-- During our discussion about modules, found a gap: the check let project dependencies and `compileOnly` dependencies pass.
 - Replaced the rule with an allowlist: `:tournament-api`, `kotlin-stdlib`, `org.jetbrains:annotations`.
 - Corrected my premise: the task does not name the stdlib. It says that no additional libraries may be needed.
 - Added forbidden dependencies on purpose (`:engine`, Guava, `kotlin-reflect`, a local JAR). Each one failed the check.
