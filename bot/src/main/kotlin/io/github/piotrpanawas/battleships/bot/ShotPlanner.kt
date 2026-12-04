@@ -28,8 +28,10 @@ internal class ShotPlanner(
     /** Positions that cannot hold a ship still afloat: those of sunk ships and sharing an edge with them. */
     private val ruledOut = mutableSetOf<Position>()
 
+    /** The shot still awaiting its result. */
     private var lastShot: Position? = null
 
+    /** Chooses the next shot and remembers it, to match its result later. */
     fun nextShot(availablePositions: List<Position>): Position {
         val shot = mostLikelyShot(availablePositions)
         lastShot = shot
@@ -45,6 +47,7 @@ internal class ShotPlanner(
         if (shot.result == ShotResult.SUNK && sunkShip != null) forget(sunkShip)
     }
 
+    /** Removes a sunk ship from what is still searched for. */
     private fun forget(sunkShip: ShipPlacement) {
         shipsAfloat.remove(sunkShip.size)
         openHits.removeAll(sunkShip.positions().toSet())
@@ -59,6 +62,7 @@ internal class ShotPlanner(
         return scores.filterValues { it == best }.keys.random(random)
     }
 
+    /** Sums, for each candidate, the weights of the possible placements covering it. */
     private fun scoresOf(candidates: Set<Position>): Map<Position, Long> {
         val scores = mutableMapOf<Position, Long>()
         for (size in shipsAfloat) {
@@ -69,6 +73,7 @@ internal class ShotPlanner(
         return scores
     }
 
+    /** Adds the weight of one placement to the candidates it covers. */
     private fun addScore(
         scores: MutableMap<Position, Long>,
         positions: List<Position>,
@@ -85,14 +90,24 @@ internal class ShotPlanner(
         positions: List<Position>,
         candidates: Set<Position>,
     ): Boolean =
-        positions.all { it in candidates || it in openHits } &&
-            !positions.all { it in openHits } &&
+        liesOnCandidatesOrHits(positions, candidates) &&
+            !isHitEverywhere(positions) &&
             !touchesAnotherShipsHit(positions)
+
+    /** Whether no position of the placement is already known to be free of ships afloat. */
+    private fun liesOnCandidatesOrHits(
+        positions: List<Position>,
+        candidates: Set<Position>,
+    ): Boolean = positions.all { it in candidates || it in openHits }
+
+    /** Such a ship would have been reported sunk. */
+    private fun isHitEverywhere(positions: List<Position>): Boolean = positions.all { it in openHits }
 
     /** Ships never share an edge, so a hit next to a placement but outside it rules the placement out. */
     private fun touchesAnotherShipsHit(positions: List<Position>): Boolean =
         openHits.any { hit -> hit !in positions && hit.withEdgeNeighbours().any { it in positions } }
 
+    /** [HIT_WEIGHT] to the power of the number of hits the placement covers. */
     private fun weightOf(positions: List<Position>): Long =
         positions.fold(1L) { weight, position -> if (position in openHits) weight * HIT_WEIGHT else weight }
 
