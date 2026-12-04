@@ -24,8 +24,13 @@ class GameLogWriter(
     override fun onEvent(event: GameEvent) {
         when (event) {
             is GameEvent.ShipPlaced -> logPlacement(event)
+
             is GameEvent.ShotFired -> logShot(event)
+
             is GameEvent.GameOver -> logGameOver(event.result)
+
+            // Diagnostics, never part of the game log.
+            is GameEvent.MoveRejected, is GameEvent.Forfeited -> Unit
         }
     }
 

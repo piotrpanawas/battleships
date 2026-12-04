@@ -2,6 +2,7 @@ package io.github.piotrpanawas.battleships.app
 
 import io.github.piotrpanawas.battleships.bot.PanawasBot
 import io.github.piotrpanawas.battleships.engine.Game
+import io.github.piotrpanawas.battleships.engine.GameListener
 import io.github.piotrpanawas.battleships.engine.GameResult
 import java.io.PrintStream
 import java.nio.file.FileAlreadyExistsException
@@ -61,7 +62,7 @@ private fun playAndReport(
     stderr: PrintStream,
 ): Int =
     try {
-        val result = playGame(randoms, clock, gameLog)
+        val result = playGame(randoms, clock, gameLog, DiagnosticsPrinter(stderr))
         stdout.println("Game log: ${gameLog.toAbsolutePath()}")
         stdout.println("Result: ${describeForPlayer1(result)}")
         0
@@ -74,6 +75,7 @@ private fun playGame(
     randoms: GameRandoms,
     clock: Clock,
     gameLog: Path,
+    diagnostics: GameListener,
 ): GameResult =
     gameLog.bufferedWriter(options = arrayOf(StandardOpenOption.CREATE_NEW)).use { out ->
         Game(
@@ -81,6 +83,15 @@ private fun playGame(
             player2 = PanawasBot(randoms.player2),
             random = randoms.engine,
             clock = clock,
-            listener = GameLogWriter(out, clock),
+            listener = bothOf(GameLogWriter(out, clock), diagnostics),
         ).play()
     }
+
+/** Passes every event to [first] and then to [second]. */
+private fun bothOf(
+    first: GameListener,
+    second: GameListener,
+) = GameListener { event ->
+    first.onEvent(event)
+    second.onEvent(event)
+}
