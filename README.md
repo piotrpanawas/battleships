@@ -4,7 +4,8 @@ A Battleships game engine and a competitive bot written in Kotlin.
 
 ## Requirements
 
-- JDK 25 (the Gradle toolchain downloads it automatically if it is missing)
+- JDK 17 or later to start Gradle
+- The build uses JDK 25. Gradle downloads it if it is missing.
 
 ## Run
 
@@ -16,8 +17,9 @@ A Battleships game engine and a competitive bot written in Kotlin.
 One run plays one game: bot against bot.
 
 - The game log `ships-game-yyyyMMdd-HHmmss.log` goes to the repository root. It shows the game from the side of player 1.
-- The seed goes to stderr.
-- The log path and the result go to stdout.
+- The seed goes to stderr. Use it with `--seed` to replay the game.
+- The log path and the result of player 1 go to stdout.
+- The program does not overwrite a game log. A second run in the same second stops with an error.
 
 ## Copy the bot
 
@@ -29,9 +31,22 @@ Copy these files from `bot/src/main/kotlin/io/github/piotrpanawas/battleships/bo
 
 - `PanawasBot.kt`
 - `FleetPlanner.kt`
+- `ShotPlanner.kt`
 - `BoardGeometry.kt`
 
-Keep the three files in one module, because they share `internal` declarations. They need only the tournament contract (`Bot.kt`) and the Kotlin stdlib. The build fails if the `bot` module gets another dependency.
+Keep these files in one module, because they share `internal` declarations. They need only the tournament contract (`Bot.kt`) and the Kotlin stdlib. The build fails if the `bot` module gets another dependency.
+
+## Bot strategy
+
+- Placement: a random valid fleet.
+- Shots: a probability density map. The bot shoots the position that the most possible ship placements cover. Placements that cover hits have more weight.
+
+## Known limitations
+
+The engine does not yet apply these tournament rules:
+
+- It does not enforce the 500 ms move time limit.
+- It does not give a retry after an invalid move. The first invalid move stops the game with an exception.
 
 ## Build and test
 
@@ -54,5 +69,5 @@ Keep the three files in one module, because they share `internal` declarations. 
 | --- | --- |
 | `tournament-api` | Tournament contract (`jd.mg.ships.tournament.api`), kept identical to the provided `Bot.kt` |
 | `bot` | The competition bot; depends only on `tournament-api` and the Kotlin stdlib |
-| `engine` | Game rules, fleet validation and the turn loop |
+| `engine` | Game rules, placement validation and the turn loop |
 | `app` | Command-line runner that plays one game and writes the game log |
