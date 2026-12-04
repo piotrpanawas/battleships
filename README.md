@@ -18,6 +18,7 @@ One run plays one game: bot against bot.
 
 - The game log `ships-game-yyyyMMdd-HHmmss.log` goes to the repository root. It shows the game from the side of player 1.
 - The seed goes to stderr. Use it with `--seed` to replay the game.
+- Rejected moves and the reason for a forfeit also go to stderr, not to the game log.
 - The log path and the result of player 1 go to stdout.
 - The program does not overwrite a game log. A second run in the same second stops with an error.
 
@@ -41,12 +42,12 @@ Keep these files in one module, because they share `internal` declarations. They
 - Placement: a random valid fleet.
 - Shots: a probability density map. The bot shoots the position that the most possible ship placements cover. Placements that cover hits have more weight.
 
-## Known limitations
+## Move limits
 
-The engine does not yet apply these tournament rules:
-
-- It does not enforce the 500 ms move time limit.
-- It does not give a retry after an invalid move. The first invalid move stops the game with an exception.
+- A move is a call of `placeShip` or `chooseShot`.
+- A move is invalid if it breaks the rules or if the bot throws an exception. The same player tries again.
+- Three invalid moves in a row lose the game.
+- A move that takes more than 500 ms loses the game. The engine measures the time after the bot returns, so a bot that never returns stops the program ([ADR](docs/adr/20261204_120100_move-time-limit-measured-after-return.md)).
 
 ## Build and test
 
@@ -69,5 +70,5 @@ The engine does not yet apply these tournament rules:
 | --- | --- |
 | `tournament-api` | Tournament contract (`jd.mg.ships.tournament.api`), kept identical to the provided `Bot.kt` |
 | `bot` | The competition bot; depends only on `tournament-api` and the Kotlin stdlib |
-| `engine` | Game rules, placement validation and the turn loop |
+| `engine` | Game rules, placement validation, move limits and the turn loop |
 | `app` | Command-line runner that plays one game and writes the game log |
