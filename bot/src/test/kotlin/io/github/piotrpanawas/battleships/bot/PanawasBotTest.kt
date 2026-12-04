@@ -13,6 +13,10 @@ class PanawasBotTest {
     private val fleetSizes = listOf(5, 4, 4, 3, 3, 3, 2, 2, 2, 2)
     private val allPositions = (0..9).flatMap { y -> (0..9).map { x -> Position(x, y) } }
 
+    /**
+     * The tournament contract requires it: the organisers' engine creates the bot without arguments.
+     * All other tests use the seeded constructor, so none of them would notice its removal.
+     */
     @Test
     fun `has a public no-argument constructor`() {
         val bot = PanawasBot::class.java.getConstructor().newInstance()
@@ -30,7 +34,7 @@ class PanawasBotTest {
     }
 
     @Test
-    fun `places a valid fleet when driven like an engine`() {
+    fun `places a valid fleet when asked for one ship at a time`() {
         val fleet = placeFleet(PanawasBot(Random(1)))
 
         assertThat(fleet.map { it.size }).containsExactlyInAnyOrderElementsOf(fleetSizes)
@@ -48,12 +52,14 @@ class PanawasBotTest {
 
     @Test
     fun `re-plans when the own fleet diverges from the plan`() {
-        val planned = placeFleet(PanawasBot(Random(7)))
+        val originalPlan = placeFleet(PanawasBot(Random(7)))
         val bot = PanawasBot(Random(7))
         bot.placeShip(emptyList(), fleetSizes)
-        // The engine reports a size 5 ship lying exactly where the bot planned its second ship.
-        val ownFleet = listOf(planned[1].copy(size = 5))
+        val ownFleet = listOf(shipTakingThePlaceOf(originalPlan[1]))
         val remaining = fleetSizes.drop(1)
+        assertThat(isValidPlacement(ownFleet.single(), emptyList()))
+            .describedAs("a fleet an engine could accept")
+            .isTrue()
 
         val ship = bot.placeShip(ownFleet, remaining)
 
@@ -68,8 +74,7 @@ class PanawasBotTest {
 
         val retry = bot.placeShip(emptyList(), fleetSizes)
 
-        // A new plan starts with the largest ship again; the old one would go on with a size 4 ship.
-        assertThat(retry.size).isEqualTo(rejected.size)
+        assertThat(retry.size).describedAs("a new plan starts with the largest ship again").isEqualTo(rejected.size)
         assertThat(isValidPlacement(retry, emptyList())).isTrue()
     }
 
@@ -122,6 +127,12 @@ class PanawasBotTest {
             PanawasBot(Random(1)).placeShip(rowsFrom(0), listOf(2))
         }
     }
+
+    /**
+     * A size 5 ship reported as accepted instead of the first one, lying where the bot meant to put
+     * its [next] ship.
+     */
+    private fun shipTakingThePlaceOf(next: ShipPlacement) = next.copy(size = 5)
 
     /** Ships filling every row from [firstRow] down; only their occupied positions matter here. */
     private fun rowsFrom(firstRow: Int) = (firstRow..9).map { y -> ShipPlacement(10, Position(0, y), HORIZONTAL) }

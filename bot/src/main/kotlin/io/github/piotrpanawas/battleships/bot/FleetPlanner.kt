@@ -5,7 +5,6 @@ import jd.mg.ships.tournament.api.Position
 import jd.mg.ships.tournament.api.ShipPlacement
 import kotlin.random.Random
 
-private const val BOARD_SIZE = 10
 private const val MAX_ATTEMPTS = 100
 
 /**
@@ -17,13 +16,6 @@ private const val MAX_ATTEMPTS = 100
 internal class FleetPlanner(
     private val random: Random,
 ) {
-    private val allPlacements =
-        listOf(Direction.HORIZONTAL, Direction.VERTICAL).flatMap { direction ->
-            (0 until BOARD_SIZE).flatMap { y ->
-                (0 until BOARD_SIZE).map { x -> Position(x, y) to direction }
-            }
-        }
-
     /**
      * Returns ships of the given [sizes], largest first, that are valid next to [fleet] and each other.
      *
@@ -36,49 +28,59 @@ internal class FleetPlanner(
         sizes: List<Int>,
     ): List<ShipPlacement> {
         val largestFirst = sizes.sortedDescending()
-        repeat(MAX_ATTEMPTS) {
-            val ships = tryPlan(fleet, largestFirst)
-            if (ships != null) return ships
-        }
-        val anyShip = largestFirst.firstNotNullOfOrNull { randomShip(it, fleet) }
-        return listOf(checkNotNull(anyShip) { "No ship of sizes $sizes fits next to $fleet" })
+        return planAllShips(fleet, largestFirst) ?: listOf(planAnySingleShip(fleet, largestFirst))
     }
 
-    private fun tryPlan(
+    private fun planAllShips(
+        fleet: List<ShipPlacement>,
+        sizes: List<Int>,
+    ): List<ShipPlacement>? =
+        (1..MAX_ATTEMPTS)
+            .asSequence()
+            .mapNotNull { tryPlanningAllShips(fleet, sizes) }
+            .firstOrNull()
+
+    /** Returns null on a dead end: the earlier picks left no room for a later ship. */
+    private fun tryPlanningAllShips(
         fleet: List<ShipPlacement>,
         sizes: List<Int>,
     ): List<ShipPlacement>? {
-        val ships = mutableListOf<ShipPlacement>()
+        val planned = mutableListOf<ShipPlacement>()
         for (size in sizes) {
-            ships += randomShip(size, fleet + ships) ?: return null
+            planned += randomValidShip(size, fleet + planned) ?: return null
         }
-        return ships
+        return planned
     }
 
-    private fun randomShip(
+    private fun planAnySingleShip(
+        fleet: List<ShipPlacement>,
+        sizes: List<Int>,
+    ): ShipPlacement {
+        val ship = sizes.mapNotNull { randomValidShip(it, fleet) }.firstOrNull()
+        return checkNotNull(ship) { "No ship of sizes $sizes fits next to $fleet" }
+    }
+
+    private fun randomValidShip(
         size: Int,
         fleet: List<ShipPlacement>,
     ): ShipPlacement? {
-        val blocked = fleet.flatMap { it.cells() }.flatMap { it.withNeighbours() }.toSet()
-        val candidates =
-            allPlacements
-                .map { (position, direction) -> ShipPlacement(size, position, direction) }
-                .filter { ship -> ship.cells().all { it.isOnBoard() && it !in blocked } }
-        return if (candidates.isEmpty()) null else candidates.random(random)
+        val blocked = positionsBlockedBy(fleet)
+        val validShips = allShipsOfSize(size).filter { it.liesOnBoard() && it.avoids(blocked) }
+        return validShips.randomOrNull(random)
     }
 
-    private fun ShipPlacement.cells(): List<Position> =
-        List(size) { offset ->
-            if (direction == Direction.HORIZONTAL) {
-                Position(position.x + offset, position.y)
-            } else {
-                Position(position.x, position.y + offset)
-            }
+    /** Every ship of [size] that starts on the board; it may still stick out of it. */
+    private fun allShipsOfSize(size: Int): List<ShipPlacement> =
+        Direction.values().flatMap { direction ->
+            allBoardPositions.map { position -> ShipPlacement(size, position, direction) }
         }
 
-    /** The position itself and the four sharing an edge with it; corners are free to touch. */
-    private fun Position.withNeighbours(): List<Position> =
-        listOf(this, Position(x - 1, y), Position(x + 1, y), Position(x, y - 1), Position(x, y + 1))
+    /** Positions no new ship may occupy: those of [fleet] and those sharing an edge with them. */
+    private fun positionsBlockedBy(fleet: List<ShipPlacement>): Set<Position> =
+        fleet
+            .flatMap { it.positions() }
+            .flatMap { it.withEdgeNeighbours() }
+            .toSet()
 
-    private fun Position.isOnBoard(): Boolean = x in 0 until BOARD_SIZE && y in 0 until BOARD_SIZE
+    private fun ShipPlacement.avoids(blocked: Set<Position>): Boolean = positions().none { it in blocked }
 }

@@ -8,13 +8,14 @@ import jd.mg.ships.tournament.api.ShipPlacement
 internal fun isValidPlacement(
     ship: ShipPlacement,
     fleet: List<ShipPlacement>,
-): Boolean {
+): Boolean = ship.liesOnBoard() && ship.keepsClearOf(fleet)
+
+private fun ShipPlacement.liesOnBoard(): Boolean = positions().all { it.x in 0..9 && it.y in 0..9 }
+
+/** Neither overlaps nor shares an edge with any ship of [fleet]. */
+private fun ShipPlacement.keepsClearOf(fleet: List<ShipPlacement>): Boolean {
     val taken = fleet.flatMap { it.positions() }.toSet()
-    return ship.positions().all { position ->
-        position.x in 0..9 &&
-            position.y in 0..9 &&
-            (position.neighbours() + position).none { it in taken }
-    }
+    return positions().none { position -> position in taken || position.neighbours().any { it in taken } }
 }
 
 private fun ShipPlacement.positions(): List<Position> =

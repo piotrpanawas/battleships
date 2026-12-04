@@ -27,16 +27,28 @@ class PanawasBot(
         ownFleet: List<ShipPlacement>,
         remainingShipSizes: List<Int>,
     ): ShipPlacement {
-        val planStillHolds =
-            ownFleet.toSet() == expectedFleet.toSet() && plan.map { it.size }.sorted() == remainingShipSizes.sorted()
-        if (!planStillHolds) {
+        if (!planStillHolds(ownFleet, remainingShipSizes)) {
             plan = planner.plan(ownFleet, remainingShipSizes)
         }
+        return takeNextPlannedShip(ownFleet)
+    }
+
+    override fun chooseShot(availablePositions: List<Position>): Position = availablePositions.random(random)
+
+    private fun planStillHolds(
+        ownFleet: List<ShipPlacement>,
+        remainingShipSizes: List<Int>,
+    ): Boolean = isExpectedFleet(ownFleet) && isPlanFor(remainingShipSizes)
+
+    /** The order of the ships does not matter, as the contract does not promise any. */
+    private fun isExpectedFleet(ownFleet: List<ShipPlacement>): Boolean = ownFleet.toSet() == expectedFleet.toSet()
+
+    private fun isPlanFor(shipSizes: List<Int>): Boolean = plan.map { it.size }.sorted() == shipSizes.sorted()
+
+    private fun takeNextPlannedShip(ownFleet: List<ShipPlacement>): ShipPlacement {
         val ship = plan.first()
         plan = plan.drop(1)
         expectedFleet = ownFleet + ship
         return ship
     }
-
-    override fun chooseShot(availablePositions: List<Position>): Position = availablePositions.random(random)
 }
