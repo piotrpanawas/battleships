@@ -6,6 +6,7 @@ import jd.mg.ships.tournament.api.Position
 import jd.mg.ships.tournament.api.ShipPlacement
 import jd.mg.ships.tournament.api.ShotResult
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatExceptionOfType
 import org.assertj.core.api.Assertions.assertThatIllegalStateException
 import org.junit.jupiter.api.Test
 import java.time.Clock
@@ -225,6 +226,40 @@ class GameTest {
 
         assertThat(result.winner).isEqualTo(Player.PLAYER_2)
         assertThat(rejectionsOf(Player.PLAYER_1)).hasSize(3)
+    }
+
+    private fun botShootingWith(shoot: () -> Position) =
+        object : Bot by winner {
+            override fun chooseShot(availablePositions: List<Position>): Position = shoot()
+        }
+
+    @Test
+    fun `an unfinished bot method is an invalid move`() {
+        val unfinished = botShootingWith { TODO() }
+
+        val result = game(player1 = unfinished).play()
+
+        assertThat(result.winner).isEqualTo(Player.PLAYER_2)
+        assertThat(rejectionsOf(Player.PLAYER_1)).hasSize(3)
+        assertThat(rejectionsOf(Player.PLAYER_1).first().reason).contains("NotImplementedError")
+    }
+
+    @Test
+    fun `a stack overflow in a bot is an invalid move`() {
+        val recursing = botShootingWith { throw StackOverflowError() }
+
+        val result = game(player1 = recursing).play()
+
+        assertThat(result.winner).isEqualTo(Player.PLAYER_2)
+        assertThat(rejectionsOf(Player.PLAYER_1)).hasSize(3)
+    }
+
+    @Test
+    fun `running out of memory is not blamed on the bot`() {
+        val exhausting = botShootingWith { throw OutOfMemoryError() }
+
+        assertThatExceptionOfType(OutOfMemoryError::class.java).isThrownBy { game(player1 = exhausting).play() }
+        assertThat(rejectionsOf(Player.PLAYER_1)).isEmpty()
     }
 
     @Test
