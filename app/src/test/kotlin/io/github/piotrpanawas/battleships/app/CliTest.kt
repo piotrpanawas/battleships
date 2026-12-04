@@ -65,6 +65,24 @@ class CliTest {
     }
 
     @Test
+    fun `an existing game log is not overwritten`(
+        @TempDir directory: Path,
+    ) {
+        run(directory, "--seed", "42")
+        val log = directory.listDirectoryEntries().single()
+        val firstGame = log.readText()
+        stdout.reset()
+        stderr.reset()
+
+        val exitCode = run(directory, "--seed", "43")
+
+        assertThat(exitCode).isEqualTo(1)
+        assertThat(log.readText()).isEqualTo(firstGame)
+        assertThat(stdoutLines()).isEmpty()
+        assertThat(stderrLines()).containsExactly("Seed: 43", "Game log already exists: ${log.toAbsolutePath()}")
+    }
+
+    @Test
     fun `without --seed the drawn seed is printed`(
         @TempDir directory: Path,
     ) {
