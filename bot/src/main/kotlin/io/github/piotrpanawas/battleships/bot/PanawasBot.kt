@@ -28,7 +28,7 @@ class PanawasBot(
         remainingShipSizes: List<Int>,
     ): ShipPlacement {
         val planStillHolds =
-            ownFleet == expectedFleet && plan.map { it.size }.sorted() == remainingShipSizes.sorted()
+            ownFleet.toSet() == expectedFleet.toSet() && plan.map { it.size }.sorted() == remainingShipSizes.sorted()
         if (!planStillHolds) {
             plan = planner.plan(ownFleet, remainingShipSizes)
         }

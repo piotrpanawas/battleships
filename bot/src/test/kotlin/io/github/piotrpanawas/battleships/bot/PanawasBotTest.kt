@@ -68,8 +68,25 @@ class PanawasBotTest {
 
         val retry = bot.placeShip(emptyList(), fleetSizes)
 
-        assertThat(retry).isNotEqualTo(rejected)
+        // A new plan starts with the largest ship again; the old one would go on with a size 4 ship.
+        assertThat(retry.size).isEqualTo(rejected.size)
         assertThat(isValidPlacement(retry, emptyList())).isTrue()
+    }
+
+    @Test
+    fun `keeps the plan when the own fleet is only reordered`() {
+        val planned = placeFleet(PanawasBot(Random(7)))
+        val bot = PanawasBot(Random(7))
+        val fleet = mutableListOf<ShipPlacement>()
+        val remaining = fleetSizes.toMutableList()
+
+        repeat(fleetSizes.size) {
+            val ship = bot.placeShip(fleet.reversed(), remaining.toList())
+            fleet += ship
+            remaining.remove(ship.size)
+        }
+
+        assertThat(fleet).isEqualTo(planned)
     }
 
     @Test
