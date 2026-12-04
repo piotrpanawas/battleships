@@ -51,51 +51,7 @@ class PanawasBotTest {
     }
 
     @Test
-    fun `re-plans when the own fleet diverges from the plan`() {
-        val originalPlan = placeFleet(PanawasBot(Random(7)))
-        val bot = PanawasBot(Random(7))
-        bot.placeShip(emptyList(), fleetSizes)
-        val ownFleet = listOf(shipTakingThePlaceOf(originalPlan[1]))
-        val remaining = fleetSizes.drop(1)
-        assertThat(isValidPlacement(ownFleet.single(), emptyList()))
-            .describedAs("a fleet an engine could accept")
-            .isTrue()
-
-        val ship = bot.placeShip(ownFleet, remaining)
-
-        assertThat(ship.size).isIn(remaining)
-        assertThat(isValidPlacement(ship, ownFleet)).isTrue()
-    }
-
-    @Test
-    fun `re-plans when the previous ship was not accepted`() {
-        val bot = PanawasBot(Random(7))
-        val rejected = bot.placeShip(emptyList(), fleetSizes)
-
-        val retry = bot.placeShip(emptyList(), fleetSizes)
-
-        assertThat(retry.size).describedAs("a new plan starts with the largest ship again").isEqualTo(rejected.size)
-        assertThat(isValidPlacement(retry, emptyList())).isTrue()
-    }
-
-    @Test
-    fun `keeps the plan when the own fleet is only reordered`() {
-        val planned = placeFleet(PanawasBot(Random(7)))
-        val bot = PanawasBot(Random(7))
-        val fleet = mutableListOf<ShipPlacement>()
-        val remaining = fleetSizes.toMutableList()
-
-        repeat(fleetSizes.size) {
-            val ship = bot.placeShip(fleet.reversed(), remaining.toList())
-            fleet += ship
-            remaining.remove(ship.size)
-        }
-
-        assertThat(fleet).isEqualTo(planned)
-    }
-
-    @Test
-    fun `restarts the plan after a dead end`() {
+    fun `leaves room for the other ships`() {
         // Only x = 0..6 of the top row is free. Two size 3 ships fit only if the first starts at
         // x = 0 or 4; starting at 1, 2 or 3 is a dead end.
         val ownFleet = rowsFrom(2) + ShipPlacement(2, Position(8, 0), HORIZONTAL)
@@ -127,12 +83,6 @@ class PanawasBotTest {
             PanawasBot(Random(1)).placeShip(rowsFrom(0), listOf(2))
         }
     }
-
-    /**
-     * A size 5 ship reported as accepted instead of the first one, lying where the bot meant to put
-     * its [next] ship.
-     */
-    private fun shipTakingThePlaceOf(next: ShipPlacement) = next.copy(size = 5)
 
     /** Ships filling every row from [firstRow] down; only their occupied positions matter here. */
     private fun rowsFrom(firstRow: Int) = (firstRow..9).map { y -> ShipPlacement(10, Position(0, y), HORIZONTAL) }

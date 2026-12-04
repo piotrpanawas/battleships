@@ -8,7 +8,7 @@ import kotlin.random.Random
 private const val MAX_ATTEMPTS = 100
 
 /**
- * Plans where to put the ships that are still missing from a fleet.
+ * Chooses where to put the next ship of a fleet, by planning all the ships still missing from it.
  *
  * The placement rules are deliberately part of the bot: it is copied into the tournament engine
  * as source code and cannot rely on our engine.
@@ -17,18 +17,19 @@ internal class FleetPlanner(
     private val random: Random,
 ) {
     /**
-     * Returns ships of the given [sizes], largest first, that are valid next to [fleet] and each other.
+     * Returns a ship of one of the [sizes] that is valid next to [fleet] and leaves room for the others.
      *
-     * Each ship is picked at random among its valid placements; a dead end restarts the plan. The number
-     * of restarts is limited, because [fleet] may leave no room for all the sizes. In that case a single
-     * valid ship is returned, so that the current move is still valid.
+     * All the missing ships are planned, largest first, and only the first one is returned. Each is picked
+     * at random among its valid placements; a dead end restarts the plan. The number of restarts is limited,
+     * because [fleet] may leave no room for all the sizes. In that case any valid ship is returned, so that
+     * the current move is still valid.
      */
-    fun plan(
+    fun nextShip(
         fleet: List<ShipPlacement>,
         sizes: List<Int>,
-    ): List<ShipPlacement> {
+    ): ShipPlacement {
         val largestFirst = sizes.sortedDescending()
-        return planAllShips(fleet, largestFirst) ?: listOf(planAnySingleShip(fleet, largestFirst))
+        return planAllShips(fleet, largestFirst)?.first() ?: anyValidShip(fleet, largestFirst)
     }
 
     private fun planAllShips(
@@ -52,7 +53,7 @@ internal class FleetPlanner(
         return planned
     }
 
-    private fun planAnySingleShip(
+    private fun anyValidShip(
         fleet: List<ShipPlacement>,
         sizes: List<Int>,
     ): ShipPlacement {
