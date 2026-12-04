@@ -16,8 +16,6 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 The repository is public, so write issues in English and keep them professional.
 
-The locally installed `gh` may be older than 2.94: if `--parent` / `--add-sub-issue` are not recognised, use the `gh api` fallback below.
-
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
