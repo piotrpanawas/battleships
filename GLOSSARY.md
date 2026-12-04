@@ -10,9 +10,17 @@ A two-player Battleships game played by bots against the tournament contract (`B
 One of the two sides of a game, each with its own board and fleet.
 _Avoid_: opponent (except relative to a given player), user
 
+**Player 1 / Player 2**:
+The two players of a game, told apart by seat. The game log is written from player 1's perspective; player 2 is "the enemy" there.
+_Avoid_: home/away, us/them
+
 **Bot** (`Bot`):
 A program that makes every move for a player. A new bot instance plays each game.
 _Avoid_: AI, agent, engine
+
+**Competition bot**:
+The one bot we hand over to the tournament; it is copied into the organisers' engine as source code.
+_Avoid_: main bot, our bot
 
 ### Board and fleet
 
@@ -64,9 +72,17 @@ _Avoid_: action, step
 A player's opportunity to make one valid shot. Turns always alternate, whatever the shot result.
 _Avoid_: round
 
+**Placement phase**:
+The part of a game before the first shot, in which each player places its whole fleet one ship at a time, player 1 first.
+_Avoid_: setup
+
 **Draw**:
-The random choice of the player who shoots first.
-_Avoid_: coin toss
+The random choice of the player who shoots first, made after the placement phase.
+_Avoid_: coin toss, first shooter
+
+**Seed**:
+The number from which all randomness of one game is derived (the draw and both bots' choices), so the game can be replayed.
+_Avoid_: random state
 
 **Shot** (`Shot`):
 Firing at a position on the opponent's board that the player has not fired at before.
@@ -83,9 +99,23 @@ _Avoid_: destroyed ship, dead ship
 ### Limits
 
 **Invalid move**:
-A ship placement or shot that breaks the rules. The same player tries again, and too many consecutive invalid moves lose the game.
+A ship placement or shot that breaks the rules, or a bot failing to answer at all. The same player tries again, and too many consecutive invalid moves lose the game.
 _Avoid_: illegal move, error
+
+**Forfeit**:
+Losing a game by breaking the limits rather than by having the whole fleet sunk.
+_Avoid_: disqualification, walkover
 
 **Move time limit**:
 The maximum time a bot has to make a single move. Exceeding it loses the game.
 _Avoid_: timeout
+
+### Output
+
+**Game log** (`ships-game-yyyyMMdd-HHmmss.log`):
+The record of one game from player 1's perspective, in the format of the organisers' sample log.
+_Avoid_: log (alone), transcript
+
+**Diagnostics**:
+Messages for the developer on stderr, such as the seed, rejected moves and the reason for a forfeit. Never part of the game log.
+_Avoid_: debug log
